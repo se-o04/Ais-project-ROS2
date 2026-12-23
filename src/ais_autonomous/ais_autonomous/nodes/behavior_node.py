@@ -17,11 +17,15 @@ class Behavior(Node):
     def __init__(self):
         super().__init__('behavior')
         p = declare(self, cruise_speed=6.0, light_stop_distance=11.0, plan_timeout=1.0,
-                    person_speed=2.0, avoid_speed=3.0, person_min_height=80.0)
+                    person_speed=2.0, avoid_speed=3.0, person_min_height=80.0,
+                    half_width=1.2, front_overhang=3.3, lead_horizon=40.0, avoid_extra=1.5,
+                    comfort_decel=1.5, max_decel=3.0, person_memory=1.0)
         self.p = p
         self.planner = BehaviorPlanner(p['cruise_speed'], p['light_stop_distance'],
                                        person_speed=p['person_speed'],
-                                       avoid_speed=p['avoid_speed'])
+                                       avoid_speed=p['avoid_speed'],
+                                       comfort_decel=p['comfort_decel'],
+                                       max_decel=p['max_decel'])
         self.path, self.path_time = None, -math.inf
         self.pose, self.speed, self.obstacles = None, 0.0, []
         self.light, self.light_distance = ('none', math.inf), math.inf
@@ -61,10 +65,12 @@ class Behavior(Node):
         now = seconds(self)
         ok = (self.pose is not None and self.path is not None and len(self.path) > 1
               and now - self.path_time < self.p['plan_timeout'])
-        lead = find_lead(self.path, self.pose, self.obstacles) if ok else None
-        close = ok and passes_close(self.path, self.pose, self.obstacles)
+        lead = find_lead(self.path, self.pose, self.obstacles, self.p['front_overhang'],
+                         self.p['half_width'], self.p['lead_horizon']) if ok else None
+        close = ok and passes_close(self.path, self.pose, self.obstacles,
+                                    self.p['half_width'], self.p['avoid_extra'])
         state, speed = self.planner.update(ok, self.speed, lead, self.light,
-                                           now - self.person_time < 1.0, DT, now, close)
+                                           now - self.person_time < self.p['person_memory'], DT, now, close)
         # 같은 검출을 두 번 쓰지 않도록 비운다. 놓친 동안은 planner가 기억한다.
         self.light = ('none', math.inf)
         if state != self.state:

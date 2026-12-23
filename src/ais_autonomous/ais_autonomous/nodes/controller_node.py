@@ -17,11 +17,16 @@ class Controller(Node):
         super().__init__('controller')
         p = declare(self, steering='pure_pursuit', wheelbase=2.6, max_steer=0.55,
                     max_accel=1.5, max_decel=3.0, lat_accel=1.5, timeout=1.0,
-                    kp=0.5, ki=0.1, kd=0.0)
+                    kp=0.5, ki=0.1, kd=0.0, lookahead_min=4.0, lookahead_gain=0.8,
+                    stanley_k=1.0, stanley_softening=1.0, curve_decel=1.2,
+                    speed_horizon=25.0, ramp_slack=1.0)
         laws = {'pure_pursuit': pure_pursuit, 'stanley': stanley}
         if p['steering'] not in laws:
             raise ValueError('steering은 pure_pursuit 또는 stanley여야 합니다.')
         self.p, self.law = p, laws[p['steering']]
+        self.gains = ({'min_lookahead': p['lookahead_min'], 'gain': p['lookahead_gain']}
+                      if p['steering'] == 'pure_pursuit' else
+                      {'k': p['stanley_k'], 'softening': p['stanley_softening']})
         self.pid = PID(p['kp'], p['ki'], p['kd'], 1.0)
         self.path, self.path_time = None, -math.inf
         self.target, self.target_time = 0.0, -math.inf
@@ -50,16 +55,17 @@ class Controller(Node):
             self.pub.publish(cmd)
             return
         target = min(self.target, path_speed_limit(self.path, self.pose, self.target,
-                                                   p['lat_accel']))
+                                                   p['lat_accel'], p['curve_decel'],
+                                                   p['speed_horizon']))
         # 목표 속도를 가감속 한계 안에서 따라간다. AEB 등으로 실제 속도가 크게 떨어지면
         # 거기서부터 다시 올린다.
-        start = min(self.ramp, self.speed + 1.0)
+        start = min(self.ramp, self.speed + p['ramp_slack'])
         self.ramp = max(start - p['max_decel'] * DT, min(start + p['max_accel'] * DT, target))
         if self.ramp < 0.05:
             self.pid.reset()
         else:
             cmd.linear.x = max(0.0, self.ramp + self.pid.update(self.ramp - self.speed, DT))
-            steer = self.law(self.path, self.pose, self.speed, p['wheelbase'])
+            steer = self.law(self.path, self.pose, self.speed, p['wheelbase'], **self.gains)
             steer = max(-p['max_steer'], min(p['max_steer'], steer))
             cmd.angular.z = cmd.linear.x * math.tan(steer) / p['wheelbase']
         self.pub.publish(cmd)

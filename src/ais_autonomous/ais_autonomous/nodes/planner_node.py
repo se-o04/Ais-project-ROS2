@@ -22,7 +22,8 @@ class Planner(Node):
     def __init__(self):
         super().__init__('planner')
         self.p = declare(self, drive_mode='path', route=[0.0], clearance=1.3,
-                         renew_distance=20.0, keep_distance=5.0, static_speed=0.7, static_hits=10)
+                         renew_distance=20.0, keep_distance=5.0, static_speed=0.7, static_hits=10,
+                         waypoint_ahead=5.0)
         if self.p['drive_mode'] not in ('path', 'lane'):
             raise ValueError('drive_mode는 path 또는 lane이어야 합니다.')
         route = list(self.p['route'])
@@ -69,7 +70,7 @@ class Planner(Node):
     def first_waypoint(self):
         """차 앞쪽에 있는 가장 가까운 경유지."""
         rel = self.route - np.array(self.pose[:2])
-        ahead = rel @ np.array([math.cos(self.pose[2]), math.sin(self.pose[2])]) > 5.0
+        ahead = rel @ np.array([math.cos(self.pose[2]), math.sin(self.pose[2])]) > self.p['waypoint_ahead']
         d = np.where(ahead, np.hypot(rel[:, 0], rel[:, 1]), np.inf)
         return int(d.argmin())
 

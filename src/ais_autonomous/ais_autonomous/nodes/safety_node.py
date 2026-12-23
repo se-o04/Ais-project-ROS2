@@ -20,8 +20,8 @@ class Safety(Node):
     def __init__(self):
         super().__init__('safety')
         p = declare(self, lidar_x=1.0, half_width=1.1, front_overhang=3.3, decel=5.0,
-                    margin=1.0, timeout=0.5)
-        self.p, self.aeb = p, EmergencyBrake(p['decel'], margin=p['margin'])
+                    margin=1.0, timeout=0.5, reaction=0.25)
+        self.p, self.aeb = p, EmergencyBrake(p['decel'], p['reaction'], p['margin'])
         self.points, self.scan_time = None, -math.inf
         self.cmd, self.cmd_time, self.speed = Twist(), -math.inf, 0.0
         self.create_subscription(LaserScan, 'scan', self.on_scan, qos_profile_sensor_data)

@@ -15,7 +15,8 @@ from .common import declare, run, seconds, yaw_to_quaternion
 class Localization(Node):
     def __init__(self):
         super().__init__('localization')
-        self.p = declare(self, initial_yaw=0.0, default_gps_std=0.5)
+        self.p = declare(self, initial_yaw=0.0, default_gps_std=0.5, speed_std=0.2,
+                         gyro_std=0.03, gps_gate=25.0)
         self.ekf, self.speed, self.yaw_rate, self.last = None, 0.0, 0.0, None
         self.create_subscription(Odometry, 'odom', self.on_odom, qos_profile_sensor_data)
         self.create_subscription(Imu, 'imu', self.on_imu, qos_profile_sensor_data)
@@ -37,7 +38,7 @@ class Localization(Node):
             return
         var = msg.pose.covariance[0]
         std = math.sqrt(var) if var > 0 else self.p['default_gps_std']
-        if not self.ekf.update_position(x, y, std):
+        if not self.ekf.update_position(x, y, std, self.p['gps_gate']):
             self.get_logger().warn('튀는 GPS 값을 무시했습니다.', throttle_duration_sec=2.0)
 
     def step(self):
@@ -45,7 +46,8 @@ class Localization(Node):
         dt, self.last = (0.0 if self.last is None else now - self.last), now
         if self.ekf is None:
             return
-        self.ekf.predict(self.speed, self.yaw_rate, min(dt, 0.2))
+        self.ekf.predict(self.speed, self.yaw_rate, min(dt, 0.2),
+                        self.p['speed_std'], self.p['gyro_std'])
         x, y, yaw = self.ekf.pose
         msg = Odometry()
         msg.header.stamp, msg.header.frame_id = self.get_clock().now().to_msg(), 'map'

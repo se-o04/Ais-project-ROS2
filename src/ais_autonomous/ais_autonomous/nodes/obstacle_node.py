@@ -25,7 +25,8 @@ def grid_from_msg(msg):
 class Obstacles(Node):
     def __init__(self):
         super().__init__('obstacles')
-        self.p = declare(self, lidar_x=1.0, wall_margin=1.3, max_range=35.0)
+        self.p = declare(self, lidar_x=1.0, wall_margin=1.3, max_range=35.0,
+                         cluster_gap=0.9)
         self.grid, self.pose, self.tracker = None, None, Tracker()
         self.create_subscription(OccupancyGrid, 'map', self.on_map, LATCHED)
         self.create_subscription(Odometry, 'localization/odom', self.on_odom, 5)
@@ -47,7 +48,7 @@ class Obstacles(Node):
         pts = to_map(pts, self.pose)
         # 지도에 이미 있는 벽에서 나온 점은 뺀다.
         pts = pts[self.grid.distance_at(pts) > self.p['wall_margin']]
-        tracks = self.tracker.update(cluster(pts), seconds(self))
+        tracks = self.tracker.update(cluster(pts, self.p['cluster_gap']), seconds(self))
         out = Float32MultiArray()
         for t in tracks:
             out.data.extend([t.x, t.y, t.radius, t.vx, t.vy, float(t.hits)])
