@@ -49,12 +49,14 @@ class BehaviorPlanner:
     """상태: WAIT, CRUISE, FOLLOW, STOP_LIGHT, AVOID, SLOW_PERSON"""
 
     def __init__(self, cruise_speed=6.0, light_stop_distance=11.0, comfort_decel=1.5,
-                 max_decel=3.0, light_memory=1.0, person_speed=2.0, avoid_speed=3.0):
+                 max_decel=3.0, light_memory=1.0, person_speed=2.0, avoid_speed=3.0,
+                 time_gap=1.5, min_gap=3.0, acc_gain=0.4):
         self.cruise = cruise_speed
         self.light_stop_distance = light_stop_distance
         self.comfort_decel, self.max_decel = comfort_decel, max_decel
         self.light_memory, self.person_speed = light_memory, person_speed
         self.avoid_speed = avoid_speed
+        self.acc = {'time_gap': time_gap, 'min_gap': min_gap, 'gain': acc_gain}
         self._light = ('none', math.inf, -math.inf)
         self._committed = False  # 신호 앞에서 멈추기에 너무 늦어 통과하기로 함
         self._stopping = False
@@ -96,7 +98,7 @@ class BehaviorPlanner:
         if light_speed is not None and self._stopping:
             options.append((min(self.cruise, light_speed), 'STOP_LIGHT'))
         if lead is not None:
-            options.append((acc_speed(lead, own_speed, self.cruise), 'FOLLOW'))
+            options.append((acc_speed(lead, own_speed, self.cruise, **self.acc), 'FOLLOW'))
         elif close:
             options.append((min(self.cruise, self.avoid_speed), 'AVOID'))
         if person:

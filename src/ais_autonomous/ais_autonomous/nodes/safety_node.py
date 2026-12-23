@@ -20,8 +20,10 @@ class Safety(Node):
     def __init__(self):
         super().__init__('safety')
         p = declare(self, lidar_x=1.0, half_width=1.1, front_overhang=3.3, decel=5.0,
-                    margin=1.0, timeout=0.5, reaction=0.25)
-        self.p, self.aeb = p, EmergencyBrake(p['decel'], p['reaction'], p['margin'])
+                    margin=1.0, timeout=0.5, reaction=0.25,
+                    release_time=1.0, check_range=30.0)
+        self.p, self.aeb = p, EmergencyBrake(p['decel'], p['reaction'], p['margin'],
+                                                  p['release_time'])
         self.points, self.scan_time = None, -math.inf
         self.cmd, self.cmd_time, self.speed = Twist(), -math.inf, 0.0
         self.create_subscription(LaserScan, 'scan', self.on_scan, qos_profile_sensor_data)
@@ -52,7 +54,7 @@ class Safety(Node):
         v = self.cmd.linear.x
         curvature = self.cmd.angular.z / v if v > 0.1 else 0.0
         distance = corridor_distance(self.points, curvature, self.p['half_width'],
-                                     self.p['front_overhang'])
+                                     self.p['front_overhang'], self.p['check_range'])
         before = self.aeb.active
         if self.aeb.update(distance, max(0.0, self.speed), now):
             if not before:

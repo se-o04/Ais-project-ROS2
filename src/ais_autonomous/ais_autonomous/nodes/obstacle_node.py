@@ -26,8 +26,13 @@ class Obstacles(Node):
     def __init__(self):
         super().__init__('obstacles')
         self.p = declare(self, lidar_x=1.0, wall_margin=1.3, max_range=35.0,
-                         cluster_gap=0.9)
-        self.grid, self.pose, self.tracker = None, None, Tracker()
+                         cluster_gap=0.9,
+                         cluster_min_points=3, track_gate=2.0, track_alpha=0.5,
+                         track_beta=0.15, track_timeout=0.6, track_min_hits=3)
+        p = self.p
+        self.grid, self.pose = None, None
+        self.tracker = Tracker(p['track_gate'], p['track_alpha'], p['track_beta'],
+                               p['track_timeout'], p['track_min_hits'])
         self.create_subscription(OccupancyGrid, 'map', self.on_map, LATCHED)
         self.create_subscription(Odometry, 'localization/odom', self.on_odom, 5)
         self.create_subscription(LaserScan, 'scan', self.on_scan, qos_profile_sensor_data)
@@ -48,7 +53,7 @@ class Obstacles(Node):
         pts = to_map(pts, self.pose)
         # 지도에 이미 있는 벽에서 나온 점은 뺀다.
         pts = pts[self.grid.distance_at(pts) > self.p['wall_margin']]
-        tracks = self.tracker.update(cluster(pts, self.p['cluster_gap']), seconds(self))
+        tracks = self.tracker.update(cluster(pts, self.p['cluster_gap'], self.p['cluster_min_points']), seconds(self))
         out = Float32MultiArray()
         for t in tracks:
             out.data.extend([t.x, t.y, t.radius, t.vx, t.vy, float(t.hits)])

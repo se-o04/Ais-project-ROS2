@@ -15,17 +15,32 @@ vision:
     lane_width: 3.5
     white_threshold: 170      # 어두우면 낮추고, 바닥이 잡히면 높인다
     lamp_radius: 0.4          # 신호등 램프 반지름(m)
+    lamp_min_area: 8.0        # 이보다 작은 밝은 점은 램프로 보지 않는다(픽셀)
+    lane_near: 4.5            # 버드아이뷰로 볼 앞쪽 범위 시작(m)
+    lane_far: 18.0            # 버드아이뷰로 볼 앞쪽 범위 끝(m)
+    lane_half_width: 4.5      # 버드아이뷰로 볼 좌우 범위(m)
+    bev_resolution: 0.05      # 버드아이뷰 한 픽셀 크기(m)
 
 obstacles:
   ros__parameters:
     lidar_x: 1.0              # 뒷바퀴 축에서 라이다까지(m)
     wall_margin: 1.3          # 지도 벽에서 이 거리 안의 점은 벽으로 본다(m)
     cluster_gap: 0.9          # 라이다 점 사이가 이보다 멀면 다른 물체로 본다(m)
+    cluster_min_points: 3     # 이보다 적은 점으로 된 물체는 버린다
+    track_gate: 2.0           # 예측 위치에서 이 거리 안의 검출만 같은 물체로 본다(m)
+    track_alpha: 0.5          # 위치 보정 비율(0~1, 클수록 측정을 믿음)
+    track_beta: 0.15          # 속도 보정 비율(0~1)
+    track_timeout: 0.6        # 이 시간 동안 안 보이면 추적을 지운다(s)
+    track_min_hits: 3         # 이만큼 연속으로 보여야 장애물로 내보낸다
 
 planner:
   ros__parameters:
     clearance: 1.3            # 차 중심과 장애물 사이의 최소 거리(m)
     waypoint_ahead: 5.0       # 첫 경유지는 차 앞쪽 이 거리 이상에서 고른다(m)
+    wall_comfort: 5.5         # 벽에서 이 거리 안쪽이면 경로 비용을 올린다(m)
+    wall_weight: 8.0          # 벽 가까이 지나는 비용 가중치
+    smooth_step: 0.5          # 경로 점 간격(m)
+    smooth_iterations: 80     # 경로 펴기 반복 횟수
     route: [20.0, -30.0, 45.0, -3.6, 17.1, 30.0, -37.5, 28.0, -45.0, -9.3, -10.0, -30.0]  # 순환할 경유지 x, y, x, y, ...
 
 behavior:
@@ -40,6 +55,10 @@ behavior:
     comfort_decel: 1.5        # 평소 감속도(m/s^2)
     max_decel: 3.0            # 신호 앞에서 낼 수 있는 최대 감속도(m/s^2)
     person_memory: 1.0        # 사람을 놓친 뒤에도 감속을 유지하는 시간(s)
+    light_memory: 1.0         # 신호등을 놓친 뒤에도 기억하는 시간(s)
+    time_gap: 1.5             # 앞차와 유지할 시간 간격(s)
+    min_gap: 3.0              # 정지 시 앞차와의 최소 거리(m)
+    acc_gain: 0.4             # 간격 오차를 속도로 바꾸는 게인(1/s)
 
 controller:
   ros__parameters:
@@ -63,3 +82,5 @@ safety:
     decel: 5.0                # 실제로 낼 수 있는 감속도(m/s^2)
     margin: 1.0
     reaction: 0.25            # 제동이 걸리기까지의 지연(s)
+    release_time: 1.0         # 전방이 이 시간 동안 비어야 긴급 제동을 푼다(s)
+    check_range: 30.0         # 긴급 제동용으로 살피는 전방 거리(m)

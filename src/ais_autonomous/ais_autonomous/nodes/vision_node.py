@@ -16,7 +16,9 @@ class Vision(Node):
     def __init__(self):
         super().__init__('vision')
         p = declare(self, focal=375.0, mount_height=1.5, mount_x=1.5, pitch_deg=5.0,
-                    lane_width=3.5, white_threshold=170, lamp_radius=0.4)
+                    lane_width=3.5, white_threshold=170, lamp_radius=0.4,
+                    lane_near=4.5, lane_far=18.0, lane_half_width=4.5, bev_resolution=0.05,
+                    lamp_min_area=8.0)
         self.p, self.detector, self.size = p, None, None
         self.create_subscription(Image, 'camera/image_raw', self.on_image,
                                  qos_profile_sensor_data)
@@ -32,7 +34,9 @@ class Vision(Node):
             self.size = img.shape[:2]
             camera = CameraModel(img.shape[1], img.shape[0], p['focal'], p['mount_height'],
                                  p['mount_x'], math.radians(p['pitch_deg']))
-            self.detector = LaneDetector(camera, p['lane_width'], p['white_threshold'])
+            self.detector = LaneDetector(camera, p['lane_width'], p['white_threshold'],
+                                         (p['lane_near'], p['lane_far']),
+                                         p['lane_half_width'], p['bev_resolution'])
 
         lane, debug = self.detector.detect(img)
         if lane is not None:
@@ -43,7 +47,8 @@ class Vision(Node):
         if self.debug_pub.get_subscription_count():
             self.debug_pub.publish(image_to_msg(debug, 'camera', msg.header.stamp))
 
-        state, distance = detect_traffic_light(img, p['focal'], p['lamp_radius'])
+        state, distance = detect_traffic_light(img, p['focal'], p['lamp_radius'],
+                                               p['lamp_min_area'])
         # 거리는 카메라가 아니라 차량 기준점에서 잰 값으로 보낸다. 거리를 먼저 보낸다.
         self.light_dist_pub.publish(Float32(data=float(distance + p['mount_x'])))
         self.light_pub.publish(String(data=state))

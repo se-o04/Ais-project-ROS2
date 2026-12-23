@@ -23,7 +23,9 @@ class Planner(Node):
         super().__init__('planner')
         self.p = declare(self, drive_mode='path', route=[0.0], clearance=1.3,
                          renew_distance=20.0, keep_distance=5.0, static_speed=0.7, static_hits=10,
-                         waypoint_ahead=5.0)
+                         waypoint_ahead=5.0,
+                         wall_comfort=5.5, wall_weight=8.0, smooth_step=0.5,
+                         smooth_iterations=80)
         if self.p['drive_mode'] not in ('path', 'lane'):
             raise ValueError('drive_mode는 path 또는 lane이어야 합니다.')
         route = list(self.p['route'])
@@ -111,12 +113,14 @@ class Planner(Node):
         if self.path is not None:
             ahead = self.path[nearest_index(self.path, self.pose):]
             head = ahead[arc_lengths(ahead) <= self.p['keep_distance']]
-        path = astar(grid, head[-1], target, self.p['clearance'])
+        path = astar(grid, head[-1], target, self.p['clearance'],
+                     self.p['wall_comfort'], self.p['wall_weight'])
         if path is None:
             self.get_logger().warn('경로를 찾지 못했습니다.', throttle_duration_sec=2.0)
             # 막힌 옛 경로는 남겨 두어 ACC가 장애물 앞에서 세우게 한다.
             return
-        self.path = smooth_path(np.vstack([head, path[1:]]), grid, self.p['clearance'])
+        self.path = smooth_path(np.vstack([head, path[1:]]), grid, self.p['clearance'],
+                                self.p['smooth_step'], self.p['smooth_iterations'])
         self.get_logger().info(f'{reason}: {arc_lengths(self.path)[-1]:.0f} m 경로 '
                                f'({(seconds(self) - start) * 1000:.0f} ms)')
 

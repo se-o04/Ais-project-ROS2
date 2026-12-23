@@ -19,13 +19,17 @@ class Behavior(Node):
         p = declare(self, cruise_speed=6.0, light_stop_distance=11.0, plan_timeout=1.0,
                     person_speed=2.0, avoid_speed=3.0, person_min_height=80.0,
                     half_width=1.2, front_overhang=3.3, lead_horizon=40.0, avoid_extra=1.5,
-                    comfort_decel=1.5, max_decel=3.0, person_memory=1.0)
+                    comfort_decel=1.5, max_decel=3.0, person_memory=1.0,
+                    light_memory=1.0, time_gap=1.5, min_gap=3.0, acc_gain=0.4)
         self.p = p
         self.planner = BehaviorPlanner(p['cruise_speed'], p['light_stop_distance'],
                                        person_speed=p['person_speed'],
                                        avoid_speed=p['avoid_speed'],
                                        comfort_decel=p['comfort_decel'],
-                                       max_decel=p['max_decel'])
+                                       max_decel=p['max_decel'],
+                                       light_memory=p['light_memory'],
+                                       time_gap=p['time_gap'], min_gap=p['min_gap'],
+                                       acc_gain=p['acc_gain'])
         self.path, self.path_time = None, -math.inf
         self.pose, self.speed, self.obstacles = None, 0.0, []
         self.light, self.light_distance = ('none', math.inf), math.inf
