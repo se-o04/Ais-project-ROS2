@@ -1,0 +1,36 @@
+[workspace]
+name = "ais-project-ros2"
+description = "ROS2 Jazzy autonomous driving stack"
+channels = ["https://conda.anaconda.org/robostack-jazzy", "https://conda.anaconda.org/conda-forge"]
+platforms = ["linux-64", "osx-arm64"]
+
+[dependencies]
+ros-jazzy-ros-base = "*"
+ros-jazzy-rviz2 = "*"
+ros-jazzy-vision-msgs = "*"
+colcon-common-extensions = "*"
+opencv = "*"
+numpy = "*"
+pytest = "*"
+setuptools = "<80"
+
+[activation]
+env = { PYTHONNOUSERSITE = "1" }
+
+[tasks]
+build = "colcon build --symlink-install"
+test = { cmd = "python -m pytest test -q", cwd = "src/ais_autonomous", env = { PYTHONPATH = ".:$PYTHONPATH" } }
+sim = "bash -c 'source install/setup.bash && ros2 launch ais_autonomous sim.launch.py'"
+lane = "bash -c 'source install/setup.bash && ros2 launch ais_autonomous sim.launch.py drive_mode:=lane'"
+
+# YOLO까지 쓰는 환경 (용량이 커서 분리했다)
+[feature.yolo.dependencies]
+ultralytics = "*"
+pytorch-cpu = "*"
+torchvision = "*"
+
+[feature.yolo.tasks]
+yolo = { cmd = "python -m ais_autonomous.nodes.yolo_node", env = { PYTHONPATH = "src/ais_autonomous:$PYTHONPATH" } }
+
+[environments]
+yolo = ["yolo"]
